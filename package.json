@@ -1,0 +1,38 @@
+{
+  "name": "predictive-edge",
+  "version": "1.0.0",
+  "description": "Predictive Analytics for SaaS Applications",
+  "author": "Jessie Borras <contact@jessiedev.xyz>",
+  "license": "MIT",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000",
+    "build": "npm run build:frontend",
+    "build:frontend": "cd frontend && npm run build",
+    "start": "npm run start:frontend",
+    "start:frontend": "cd frontend && npm start",
+    "install:all": "npm install && cd frontend && npm install && cd ../backend && pip install -r requirements.txt",
+    "test": "npm run test:frontend && npm run test:backend",
+    "test:frontend": "cd frontend && npm test",
+    "test:backend": "cd backend && python -m pytest",
+    "lint": "npm run lint:frontend && npm run lint:backend",
+    "lint:frontend": "cd frontend && npm run lint",
+    "lint:backend": "cd backend && flake8 .",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "ml:train": "cd ml-models && python train_models.py",
+    "ml:predict": "cd ml-models && python predict.py"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "predictive-analytics",
+    "saas",
+    "machine-learning",
+    "churn-prediction",
+    "dashboard",
+    "multi-tenant"
+  ]
+}
