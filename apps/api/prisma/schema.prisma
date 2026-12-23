@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum SubStatus {
+  TRIALING
+  ACTIVE
+  CANCELED
+}
+
+model User {
+  id          String       @id @default(cuid())
+  email       String       @unique
+  password    String
+  memberships Membership[]
+  sessions    Session[]
+}
+
+model Session {
+  tokenHash String   @id
+  expiresAt DateTime
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Tenant {
+  id           String        @id @default(cuid())
+  name         String
+  slug         String        @unique
+  createdAt    DateTime      @default(now())
+  members      Membership[]
+  subscription Subscription?
+  invoices     Invoice[]
+  usageEvents  UsageEvent[]
+  auditLogs    AuditLog[]
+  invites      Invite[]
+}
+
+model Membership {
+  userId   String
+  tenantId String
+  role     Role   @default(MEMBER)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@id([tenantId, userId])
+}
+
+model Invite {
+  tokenHash String   @id
+  email     String
+  role      Role
+  expiresAt DateTime
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model Plan {
+  id            String         @id
+  name          String
+  priceCents    Int
+  includedUses  Int
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  tenantId           String    @unique
+  planId             String
+  status             SubStatus
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean   @default(false)
+  tenant             Tenant    @relation(fields: [tenantId], references: [id])
+  plan               Plan      @relation(fields: [planId], references: [id])
+  invoices           Invoice[]
+}
+
+model Invoice {
+  id             String       @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  amountCents    Int
+  createdAt      DateTime     @default(now())
+  tenant         Tenant       @relation(fields: [tenantId], references: [id])
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  @@index([tenantId, createdAt])
+}
+
+model UsageEvent {
+  tenantId       String
+  idempotencyKey String
+  metric         String
+  quantity       Int
+  timestamp      DateTime @default(now())
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  @@id([tenantId, idempotencyKey])
+  @@index([tenantId, metric, timestamp])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  tenantId  String
+  actorId   String
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  @@index([tenantId, createdAt])
+}

@@ -1,52 +1,131 @@
-# Predictive Analytics for a SaaS Application: PredictiveEdge
+# BillForge
 
-**Author:** Jessie Borras  
-**Website:** jessiedev.xyz
+**Multi-tenant billing for SaaS teams** · Portfolio project by [Jessie Borras](https://jessiebdev.xyz/)
 
-## Description
+BillForge is a local billing simulator built with Next.js 14 App Router, NestJS, PostgreSQL, Prisma, and Docker Compose. Create an organization, invite teammates, subscribe to a demo plan, record metered usage, and inspect invoices and the audit trail.
 
-A dashboard for a multi-tenant SaaS application that uses historical user data to predict future user churn or feature usage. This platform provides actionable insights to help SaaS businesses retain customers and optimize feature development.
+## Run locally
 
-## Tech Stack
+Requires Node.js 22, npm, and Docker Compose.
 
-- **Frontend:** Next.js with TypeScript and Tailwind CSS
-- **Backend:** Python with FastAPI for predictive models and API services
-- **Data Warehouse:** Snowflake for data storage and analytics
-- **Machine Learning:** scikit-learn, pandas, numpy for predictive modeling
-- **Database:** PostgreSQL for application data
-- **Authentication:** JWT-based multi-tenant authentication
-
-## Features
-
-- **User Churn Prediction:** ML models to identify users at risk of churning
-- **Feature Usage Analytics:** Predict which features users are likely to adopt
-- **Multi-tenant Dashboard:** Secure, isolated views for different SaaS clients
-- **Real-time Insights:** Live data processing and prediction updates
-- **Custom Alerts:** Automated notifications for high-risk users
-- **Data Visualization:** Interactive charts and analytics dashboards
-
-## Project Structure
-
-```
-├── frontend/          # Next.js application
-├── backend/           # Python FastAPI backend
-├── ml-models/         # Machine learning models and training scripts
-├── data-pipeline/     # Data ingestion and processing
-├── docker/            # Docker configurations
-├── docs/              # Documentation
-└── scripts/           # Utility scripts
+```sh
+cp .env.example .env
+set -a
+source .env
+set +a
+docker compose up -d --wait
+npm ci
+npm run db:setup
+npm run dev:api
 ```
 
-## Getting Started
+In another terminal, export the same environment and run the web app.
 
-1. Clone the repository
-2. Set up environment variables (see `.env.example`)
-3. Install dependencies for both frontend and backend
-4. Configure Snowflake connection
-5. Run the development servers
+```sh
+set -a
+source .env
+set +a
+npm run dev:web
+```
 
-For detailed setup instructions, see [docs/SETUP.md](docs/SETUP.md).
+Open [the BillForge dashboard](http://localhost:3000). Register with a demo email and a password of at least 12 characters. Use a second account to test an invitation. The invitee must register with the email on the invitation.
 
-## License
+## Architecture
 
-MIT License# predictiveedge
+```mermaid
+flowchart LR
+    U[Browser] --> W[Next.js 14 dashboard]
+    W -->|JSON over HTTP| A[NestJS REST API]
+    A -->|Prisma| D[(PostgreSQL)]
+    A -.->|Planned| S[Stripe Connect]
+    A -.->|Planned| R[(Redis)]
+    S -.->|Planned signed webhook| A
+```
+
+The browser calls the API with a short-lived opaque bearer session. The API stores a token hash, checks organization membership and role, then scopes queries by tenant ID. Prisma transactions pair subscription and invitation changes with their audit entries. A composite key deduplicates usage events within each tenant.
+
+The target AWS topology uses ECS for Next.js, the API, and background workers, with RDS PostgreSQL and ElastiCache Redis. Terraform, AWS resources, and Stripe Connect are part of the design backlog. The local app simulates subscription creation, a 30-day billing period, invoice creation, and immediate cancellation.
+
+## Entity relationship diagram
+
+```mermaid
+erDiagram
+    USER ||--o{ SESSION : authenticates
+    USER ||--o{ MEMBERSHIP : joins
+    TENANT ||--o{ MEMBERSHIP : authorizes
+    TENANT ||--o{ INVITE : issues
+    TENANT ||--o| SUBSCRIPTION : holds
+    PLAN ||--o{ SUBSCRIPTION : prices
+    SUBSCRIPTION ||--o{ INVOICE : generates
+    TENANT ||--o{ INVOICE : receives
+    TENANT ||--o{ USAGE_EVENT : records
+    TENANT ||--o{ AUDIT_LOG : tracks
+```
+
+### Permissions
+
+| Capability | Owner | Admin | Member | Viewer |
+| --- | :---: | :---: | :---: | :---: |
+| Read organization dashboard | ✓ | ✓ | ✓ | ✓ |
+| Record usage | ✓ | ✓ | ✓ | |
+| Manage subscriptions | ✓ | ✓ | | |
+| Invite Admin, Member, or Viewer | ✓ | ✓ | | |
+
+## REST API
+
+Public routes are marked below. Other routes accept `Authorization: Bearer <token>`. Currency amounts use integer USD cents. Cross-tenant reads and writes require membership in the organization on the route.
+
+| Method | Route | Behavior |
+| --- | --- | --- |
+| GET | `/health` | Public process health |
+| POST | `/auth/register` | Public account registration and session creation |
+| POST | `/auth/login` | Public exchange of credentials for a session |
+| POST | `/auth/logout` | Revoke the current session |
+| GET | `/plans` | Public list of demo plans |
+| GET | `/tenants` | List the caller’s memberships |
+| POST | `/tenants` | Create an organization with the caller as Owner |
+| GET | `/tenants/:id` | Read role, subscription, usage totals, recent invoices, and audit events |
+| POST | `/tenants/:id/invites` | Generate a one-time, email-bound invite code |
+| POST | `/invites/accept` | Redeem an invitation using the matching account |
+| POST | `/tenants/:id/subscriptions` | Subscribe to a demo plan and create its invoice |
+| POST | `/tenants/:id/subscriptions/:subId/cancel` | Cancel the demo subscription |
+| POST | `/tenants/:id/usage` | Record an API call or seat usage event |
+
+```http
+POST /tenants/<tenant-id>/subscriptions HTTP/1.1
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"planId":"plan_pro"}
+```
+
+```http
+POST /tenants/<tenant-id>/usage HTTP/1.1
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{"metric":"api_calls","quantity":250,"idempotencyKey":"batch-2026-01"}
+```
+
+Reusing a usage key with the same payload returns the original event. Reusing it with a different metric or quantity returns HTTP 409. A second subscription creation returns HTTP 409. Repeated cancellation returns the canceled status.
+
+### Planned API and billing workflows
+
+| Area | Planned routes and capabilities |
+| --- | --- |
+| Identity | `POST /auth/mfa/verify`, `POST /auth/refresh`, SAML/OIDC, API keys |
+| Administration | `PATCH /tenants/:id`, `POST /tenants/:id/members/:userId/role`, feature flags, consent-based impersonation |
+| Billing | `PATCH /tenants/:id/subscriptions/:subId`, trials, coupons, proration, scheduled cancellation, tax, and dunning |
+| Invoices | `GET /tenants/:id/invoices`, `GET /tenants/:id/invoices/:invId/pdf` |
+| Usage | `POST /internal/usage`, `GET /tenants/:id/usage?metric=&from=&to=`, period aggregation and overage pricing |
+| Payments | `POST /webhooks/stripe`, connected accounts, signed event processing, refunds, and disputes |
+
+## Architecture decisions
+
+| ADR | Decision | Status |
+| --- | --- | --- |
+| 001 | Store tenant-owned records in shared tables keyed by tenant ID. | Implemented |
+| 002 | Treat Stripe webhook events as the source for subscription state and reconcile drift on a schedule. | Planned |
+| 003 | Use durable idempotency keys for usage ingestion. Extend to billing mutations using PostgreSQL as the durable store and Redis as a cache. | Usage implemented |
+| 004 | Write audit entries in the same transaction as the state change. Add a transactional outbox for asynchronous delivery. | Audit transactions implemented |
+| 005 | Check memberships at the API boundary and scope reads and writes by tenant. Add PostgreSQL row-level security for defense in depth. | API checks implemented |

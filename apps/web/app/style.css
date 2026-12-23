@@ -1,0 +1,33 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #11121a;
+  color: #f3effa;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1120px; margin: auto; padding: 0 clamp(18px, 5vw, 64px) 60px; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 24px 0; border-bottom: 1px solid #303040; }
+.wordmark { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1.1rem; }
+.wordmark span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #d5c3ff; color: #241447; }
+.hero { padding: 48px 0 26px; }
+.kicker { color: #c6aaff; font-size: .73rem; font-weight: 750; letter-spacing: .16em; }
+h1 { margin: 0; font-size: clamp(2.2rem, 6vw, 4.5rem); letter-spacing: -.065em; line-height: 1.05; }
+h2 { margin: 0 0 16px; font-size: 1.12rem; }
+p, small { color: #bbb6cd; }
+section { padding: 24px; background: #1b1c28; border: 1px solid #333246; border-radius: 16px; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; margin-bottom: 16px; }
+form, label { display: grid; gap: 8px; }
+form { gap: 14px; max-width: 440px; }
+label { font-size: .87rem; }
+input, select, button { font: inherit; border-radius: 8px; min-height: 40px; padding: 8px 12px; }
+input, select { width: 100%; border: 1px solid #48475d; background: #11121a; color: inherit; }
+button { cursor: pointer; border: 1px solid transparent; font-weight: 650; color: #241447; background: #d5c3ff; width: fit-content; }
+button:disabled { opacity: .6; cursor: wait; }
+.secondary { background: transparent; color: #e4d7ff; border-color: #504566; }
+.plan { margin: 0 8px 8px 0; }
+.metric { font-size: 2rem; font-weight: 700; color: inherit; margin: 0; }
+.switcher { max-width: 280px; margin-bottom: 16px; }
+.notice { color: #ffd1dd; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; border-bottom: 1px solid #333246; }
