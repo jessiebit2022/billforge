@@ -1,6 +1,6 @@
 # BillForge
 
-**Multi-tenant billing for SaaS teams** · Portfolio project by [Jessie](https://jessiebdev.xyz/)
+**Multi-tenant billing for SaaS teams** · by [Jessie](https://jessiebdev.xyz/)
 
 BillForge is a local billing simulator built with Next.js 14 App Router, NestJS, PostgreSQL, Prisma, and Docker Compose. Create an organization, invite teammates, subscribe to a demo plan, record metered usage, and inspect invoices and the audit trail.
 
